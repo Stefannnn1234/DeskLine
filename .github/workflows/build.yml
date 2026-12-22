@@ -1,0 +1,78 @@
+name: Build and test
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, cache: false }
+      - run: go vet ./... && go test ./... && ./package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: downloads
+          path: |
+            dist/DeskLine.exe
+            dist/deskline-server.tar.gz
+
+  server:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: downloads }
+      - name: Install like a user would
+        run: |
+          tar xzf deskline-server.tar.gz
+          sudo bash deskline-server/install.sh | tee install.txt
+      - name: Sign in to the web page and wait for the extension
+        run: |
+          pw=$(sed -n 's/.*Password: //p' install.txt)
+          curl -fsSk -c jar -X POST -H 'X-DeskLine: 1' -d "$pw" https://127.0.0.1:47616/login
+          for i in $(seq 60); do
+            curl -fsSk -b jar https://127.0.0.1:47616/api/state | tee state.json | grep -q '"connected":true' && ok=1 && break
+            sleep 2
+          done
+          sudo journalctl -u deskline --no-pager | tail -20
+          google-chrome-stable --version
+          test "${ok:-}" = 1
+      - name: Update and uninstall
+        run: |
+          sudo bash deskline-server/install.sh | grep unchanged
+          sudo bash /opt/deskline/uninstall.sh
+          test ! -e /var/lib/deskline
+
+  windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: downloads }
+      - name: Start the app and use it
+        shell: pwsh
+        run: |
+          Start-Process .\DeskLine.exe
+          $u = 'http://127.0.0.1:47615'; $h = @{ 'X-DeskLine' = '1' }
+          foreach ($i in 1..20) { try { $s = Invoke-RestMethod "$u/api/state"; break } catch { Start-Sleep 1 } }
+          if ($s.os -ne 'windows' -or $s.port -ne 5060) { throw "bad state: $($s | ConvertTo-Json)" }
+          Invoke-RestMethod "$u/api/autostart" -Method Post -Headers $h -Body '{"On":true}'
+          if (-not (Invoke-RestMethod "$u/api/state").autostart) { throw 'autostart did not turn on' }
+          Invoke-RestMethod "$u/api/autostart" -Method Post -Headers $h -Body '{"On":false}'
+          Invoke-RestMethod "$u/api/keepawake" -Method Post -Headers $h -Body '{"On":true}'
+          Invoke-RestMethod "$u/api/openvoice" -Method Post -Headers $h -Body '{}'
+          $c = New-Object Net.Sockets.UdpClient; $c.Client.ReceiveTimeout = 3000; $c.Connect('127.0.0.1', 5060)
+          $m = "OPTIONS sip:x@127.0.0.1 SIP/2.0`r`nVia: SIP/2.0/UDP 127.0.0.1;branch=z9hG4bK1;rport`r`nFrom: <sip:a@b>;tag=1`r`nTo: <sip:x@b>`r`nCall-ID: 1`r`nCSeq: 1 OPTIONS`r`n`r`n"
+          $b = [Text.Encoding]::ASCII.GetBytes($m); [void]$c.Send($b, $b.Length)
+          $e = New-Object Net.IPEndPoint([Net.IPAddress]::Any, 0); $r = [Text.Encoding]::ASCII.GetString($c.Receive([ref]$e))
+          if ($r -notmatch '200 OK') { throw $r }
+          Get-Process | Where-Object { $_.Name -match 'chrome|msedge|DeskLine' } | Group-Object Name | Format-Table Name, Count
+          Get-Content "$env:APPDATA\DeskLine\deskline.log"
+          Invoke-RestMethod "$u/api/quit" -Method Post -Headers $h -Body '{}'
+          Start-Sleep 2
+          if (Get-Process DeskLine -ErrorAction SilentlyContinue) { throw 'did not quit' }

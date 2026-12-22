@@ -1,0 +1,18 @@
+[Unit]
+Description=DeskLine, Google Voice for desk phones and FreePBX
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=deskline
+Environment=HOME=/var/lib/deskline
+ExecStart=/opt/deskline/deskline -service -data /var/lib/deskline
+Restart=always
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=10
+ProtectSystem=full
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

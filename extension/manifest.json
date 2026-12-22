@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "DeskLine",
+  "version": "1.0.0",
+  "description": "Connects the Google Voice web page to desk phones through the DeskLine app on this computer.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA7qS5jw+0pffqzHWJea0PhBN3Klniy8DC0fp/YdEaCNyhrZFnvwHH1hpWVIF/hX8+SzHu4Dn7x1uQ4ucfKSCC7JkMJNVtOxVl6pshxo+qxN1vELHSq3u9O3Q+4NjOhuvnew/8DTchICSDGUAgqf9fwAtivRVnWmQKRVyJ4tepygaVOU5mqF/GzjkqIKzYRxUKcrnPnBRpe234ZA820Oew499QdHCcKpmte5ZE/3AXYmoFW8GeDSpjbf82BN103dXOcxwQ0iU3Uj4fNyYwqd0Ol+Z9jyisl/D5lfdEeHjcfWkOSgTRuUlm3jV0yTf9tBC4K9ynfGMGl3dLCYjMecB7SQIDAQAB",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "alarms",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://voice.google.com/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://voice.google.com/*"
+      ],
+      "js": [
+        "audio.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://voice.google.com/*"
+      ],
+      "js": [
+        "page.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.youtube.com/watch*"
+      ],
+      "js": [
+        "player.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}
