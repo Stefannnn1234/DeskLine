@@ -38,13 +38,20 @@ function connect() {
   };
 }
 
-let player = null;
-function stop() { if (player) chrome.tabs.remove(player).catch(() => {}); player = null; }
+let player = null, playing = false;
+function stop() {
+  playing = false;
+  if (player !== null) chrome.windows.remove(player).catch(() => {});
+  player = null;
+}
+// A window of its own: pages in background tabs may not start their media.
 async function play(v) {
   stop();
-  const tab = await chrome.tabs.create({ url: `https://www.youtube.com/watch?v=${v}#deskline`, active: false });
-  player = tab.id;
-  chrome.tabs.update(player, { muted: true, autoDiscardable: false });
+  playing = true;
+  const w = await chrome.windows.create({ url: `https://www.youtube.com/watch?v=${v}#deskline`, focused: false, width: 640, height: 480 });
+  if (!playing) return void chrome.windows.remove(w.id).catch(() => {});
+  player = w.id;
+  chrome.tabs.update(w.tabs[0].id, { muted: true, autoDiscardable: false });
 }
 
 function setupTab(id) {
@@ -58,7 +65,7 @@ function use(port) {
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name === 'player') {
-    if (port.sender.tab.id !== player) return port.disconnect();
+    if (!playing) return port.disconnect();
     port.onMessage.addListener((m) => { if (m.t === 'audio') ws?.send(unb64(m.b)); else toApp(m); });
     return;
   }

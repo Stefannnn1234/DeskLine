@@ -57,7 +57,7 @@ The **FreePBX** section of the page lists every value to enter, each with a Copy
 
 1. Add a **chan_pjsip trunk** with those values.
 2. Add an **inbound route** for DID `8000` that goes to your extension or ring group.
-3. Add an **outbound route** that uses the trunk.
+3. Add an **outbound route** that uses the trunk, with the dial patterns shown on the page. `XXXX` is for DeskLine's own short codes.
 4. Press **Apply Config**.
 
 The label changes to **Connected**. Your phones stay on FreePBX exactly as they are.
@@ -95,7 +95,7 @@ Keep the PC on and the Google Voice window open. You can minimize it.
 | Calls stopped working after Google changed its page | Open the log under Settings and [open an issue](../../issues). Remove phone numbers first. |
 | You forgot the web page password | On the server: `sudo -u deskline /opt/deskline/deskline -data /var/lib/deskline -new-password`, then `sudo systemctl restart deskline` |
 
-Dial `*43` on a phone connected straight to DeskLine to hear an echo test.
+Dial `4343` for an echo test: you should hear yourself. It checks the sound between your phone and DeskLine without using Google Voice.
 
 ## How it works
 

@@ -79,7 +79,7 @@ pre{background:var(--field);border:1px solid var(--line);border-radius:8px;paddi
       <ol start="3">
         <li>Under <b>Codecs</b> on the same tab, tick <b>ulaw</b> and <b>alaw</b>. Submit.</li>
         <li><b>Connectivity → Inbound Routes → Add</b>: set <b>DID Number</b> to <code>8000</code>, leave CallerID empty, and set the destination to the extension or ring group that should ring.</li>
-        <li><b>Connectivity → Outbound Routes → Add</b>: choose the GoogleVoice trunk and add the dial patterns <code>NXXNXXXXXX</code> and <code>1NXXNXXXXXX</code>.</li>
+        <li><b>Connectivity → Outbound Routes → Add</b>: choose the GoogleVoice trunk and add the dial patterns <code>NXXNXXXXXX</code>, <code>1NXXNXXXXXX</code> and <code>XXXX</code> (for DeskLine's own short codes, like the echo test on <code>4343</code>).</li>
         <li>Press <b>Apply Config</b>. The label above changes to Connected within a minute.</li>
       </ol>
       <p><b>Don't send emergency calls to this trunk.</b> Google Voice can't place them, and DeskLine refuses them.</p>

@@ -1,14 +1,19 @@
 if (location.hash === '#deskline') (async () => {
   const port = chrome.runtime.connect({ name: 'player' });
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  let v, on = false;
+  let v, on = false, tries = 0;
   const showing = () => !!document.querySelector('.html5-video-player.ad-showing, .html5-video-player.ad-interrupting');
   while (!on) {
     await sleep(100);
     v = document.querySelector('video.html5-main-video, video');
     if (!v) continue;
     if (showing()) { document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button')?.click(); continue; }
-    if (v.paused) { v.play().catch(() => {}); continue; }
+    if (v.paused) {
+      // Give the page a moment to start by itself, then press its button.
+      if (++tries % 20 === 0) document.querySelector('.ytp-large-play-button')?.click();
+      else if (v.currentSrc) v.play().catch(() => {});
+      continue;
+    }
     on = v.readyState > 2 && v.currentTime > 0;
   }
   v.currentTime = 0;

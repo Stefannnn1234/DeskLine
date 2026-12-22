@@ -627,7 +627,7 @@ func dialable(s string) (string, error) {
 
 func (e *engine) phoneDialed(l *leg, dialed string) {
 	name := e.phoneName(l.user)
-	if dialed == "*43" {
+	if dialed == "*43" || dialed == "4343" { // FreePBX keeps *43 for itself
 		if e.call != nil {
 			e.rejectLeg(l, 486, "Busy Here")
 			return
