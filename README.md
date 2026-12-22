@@ -36,7 +36,7 @@ You need a 64-bit Intel or AMD server with about 1 GB of free memory for the bro
 
 ### 1. Install
 
-This is the only part that uses the terminal. Download `deskline-server.tar.gz` from [Releases](../../releases/latest) to the server, then run:
+This is the only part that uses the terminal. Download [deskline-server.tar.gz](../../raw/main/downloads/deskline-server.tar.gz) and copy it to the server, then run:
 
 ```bash
 tar xzf deskline-server.tar.gz
@@ -72,7 +72,7 @@ To update, download the new version and run `install.sh` again. Your settings an
 
 You need Windows 10 or 11 and Google Chrome or Microsoft Edge.
 
-1. Download `DeskLine.exe` from [Releases](../../releases/latest), put it somewhere permanent and open it. Windows may say it doesn't recognize the app, because it isn't signed. Choose **More info → Run anyway**.
+1. Download [DeskLine.exe](../../raw/main/downloads/DeskLine.exe), put it somewhere permanent and open it. Windows may say it doesn't recognize the app, because it isn't signed. Choose **More info → Run anyway**.
 2. When Windows Firewall asks, allow DeskLine on **private networks**. Without this, phones can't connect.
 3. Follow the steps under **Google Voice** in the app. You add a small browser extension once, then sign in.
 4. Under **Desk phones**, open a phone's settings and enter them on the phone's own web page.
