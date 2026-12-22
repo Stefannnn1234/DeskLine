@@ -24,7 +24,7 @@ function connect() {
   if (ws && ws.readyState < 2) return;
   ws = new WebSocket(APP);
   ws.binaryType = 'arraybuffer';
-  ws.onopen = () => { toApp(status); toTab({ t: 'app', on: true }); };
+  ws.onopen = () => { setTimeout(rescue, 5000); toApp(status); toTab({ t: 'app', on: true }); };
   ws.onclose = () => { toTab({ t: 'app', on: false }); setTimeout(connect, 3000); };
   ws.onmessage = ({ data }) => {
     if (typeof data !== 'string') return toTab({ t: 'audio', b: b64(data) });
@@ -52,6 +52,13 @@ async function play(v) {
   if (!playing) return void chrome.windows.remove(w.id).catch(() => {});
   player = w.id;
   chrome.tabs.update(w.tabs[0].id, { muted: true, autoDiscardable: false });
+}
+
+// After an extension reload, an open Google Voice tab still has the old,
+// disconnected script. Refresh it so it can reach us again.
+async function rescue() {
+  if (ports.length) return;
+  for (const t of await chrome.tabs.query({ url: 'https://voice.google.com/*' })) chrome.tabs.reload(t.id);
 }
 
 function setupTab(id) {

@@ -50,6 +50,7 @@ At the end it shows a web address and a password.
 1. Open the address, which looks like `https://192.168.1.20:47616`, on any computer on your network. Your browser warns about the certificate because the server made its own. Choose **Advanced**, then continue.
 2. Press **Show the browser** and sign in to the Google account that has your Voice number.
 3. The label changes to **Signed in**.
+4. In Google Voice's own settings, under **Calls**, make sure **Web** is on under My devices and **Do not disturb** is off. Without this, Google doesn't send calls to the browser.
 
 ### 3. Connect FreePBX
 
@@ -87,6 +88,7 @@ Keep the PC on and the Google Voice window open. You can minimize it.
 
 | Problem | Try |
 | --- | --- |
+| Calls don't come through | Open **Calls not working?** on the web page. It finds where they stop. |
 | FreePBX says "Not connected" | Check the secret and port. If FreePBX's firewall is on, add your network as Trusted. |
 | The web page doesn't open | Use `https://`, not `http://`. In FreePBX, go to **Connectivity → Firewall** and add your network as Trusted. |
 | Google Voice says "Not connected" on the server | Press **Restart the browser** and wait a minute. |

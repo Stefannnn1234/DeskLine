@@ -229,6 +229,7 @@ func (e *engine) authorize(m *sipMsg, from *net.UDPAddr) (string, bool) {
 				return "", false
 			}
 		case known:
+			delete(e.asked, m.get("Call-ID"))
 			return p.User, true
 		default:
 			stale = ", stale=true"
@@ -236,6 +237,15 @@ func (e *engine) authorize(m *sipMsg, from *net.UDPAddr) (string, bool) {
 	}
 	n := token(16)
 	e.nonces[n] = time.Now()
+	if id := m.get("Call-ID"); m.method == "INVITE" && !e.asked[id] {
+		e.asked[id] = true
+		e.after(5*time.Second, func() {
+			if e.asked[id] {
+				delete(e.asked, id)
+				e.logf("A call to %s from %s was refused because it came without the trunk's password. In FreePBX, set the trunk's Authentication to Outbound", uriUser(m.uri), from.IP)
+			}
+		})
+	}
 	e.respond(m, from, code, reason, "", []header{{ch, fmt.Sprintf(`Digest realm="%s", nonce="%s", algorithm=MD5, qop="auth"%s`, realm, n, stale)}}, nil)
 	return "", false
 }

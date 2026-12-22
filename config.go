@@ -27,7 +27,8 @@ type config struct {
 	SIPPort   int        `json:"sipPort"`
 	WebSalt   string     `json:"webSalt,omitempty"` // server version only
 	WebHash   string     `json:"webHash,omitempty"`
-	GVSeen    bool       `json:"gvSeen"` // the extension has connected at least once
+	RanAs     string     `json:"ranAs,omitempty"` // version that last started the browser
+	GVSeen    bool       `json:"gvSeen"`          // the extension has connected at least once
 	dir       string
 }
 

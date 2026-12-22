@@ -90,6 +90,7 @@
     construct(target, args, self) {
       const pc = Reflect.construct(target, args, self);
       calls.add(pc);
+      log('Google opened a call connection');
       pc.addEventListener('track', ({ track }) => {
         if (track.kind !== 'audio') return;
         // Chrome only decodes remote audio that is attached to an element.
@@ -115,7 +116,10 @@
     await known;
     const list = await enumerate();
     if (on) for (const kind of ['audioinput', 'audiooutput']) {
-      if (!list.some((d) => d.kind === kind)) list.push({ kind, deviceId: 'default', groupId: 'deskline', label: 'DeskLine', toJSON() { return this; } });
+      if (!list.some((d) => d.kind === kind)) {
+        const d = { kind, deviceId: 'default', groupId: 'deskline', label: 'DeskLine' };
+        list.push(Object.create((kind === 'audioinput' ? InputDeviceInfo : MediaDeviceInfo).prototype, Object.fromEntries(Object.entries({ ...d, toJSON: () => d }).map(([k, value]) => [k, { value, enumerable: true }]))));
+      }
     }
     return list;
   };

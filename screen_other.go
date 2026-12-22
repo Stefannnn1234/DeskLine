@@ -3,6 +3,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -27,6 +29,15 @@ const display = ":47"
 func startVoiceBrowser(e *engine, dir string) *voiceBrowser {
 	v := &voiceBrowser{e: e, dir: dir, proc: map[string]*exec.Cmd{}}
 	sock := filepath.Join(dir, "screen.sock")
+	e.ask(func() {
+		if e.cfg.RanAs != version {
+			// Drop the extension from the previous version, so the browser
+			// fetches the one that came with this version when it starts.
+			forgetExtension(filepath.Join(dir, "browser", "Default"))
+			e.cfg.RanAs = version
+			e.cfg.save()
+		}
+	})
 	go v.keep("screen", func() *exec.Cmd {
 		os.Remove(sock)
 		return exec.Command("Xtigervnc", display, "-geometry", "1100x760", "-depth", "24", "-rfbport", "-1", "-rfbunixpath", sock,
@@ -111,5 +122,40 @@ func (v *voiceBrowser) stop() {
 	defer v.mu.Unlock()
 	for _, c := range v.proc {
 		syscall.Kill(-c.Process.Pid, syscall.SIGTERM)
+	}
+}
+
+// forgetExtension makes a stopped browser treat our extension as not yet
+// installed. Its policy then installs the current one.
+func forgetExtension(profile string) {
+	os.RemoveAll(filepath.Join(profile, "Extensions", extensionID))
+	for _, name := range []string{"Preferences", "Secure Preferences"} {
+		p := filepath.Join(profile, name)
+		b, err := os.ReadFile(p)
+		if err != nil {
+			continue
+		}
+		var prefs map[string]any
+		d := json.NewDecoder(bytes.NewReader(b))
+		d.UseNumber() // keep large numbers exact
+		if d.Decode(&prefs) != nil {
+			continue
+		}
+		found := false
+		for _, path := range [][]string{{"extensions", "settings"}, {"protection", "macs", "extensions", "settings"}} {
+			m := prefs
+			for _, k := range path {
+				m, _ = m[k].(map[string]any)
+			}
+			if _, ok := m[extensionID]; ok {
+				delete(m, extensionID)
+				found = true
+			}
+		}
+		if found {
+			if b, err = json.Marshal(prefs); err == nil {
+				os.WriteFile(p, b, 0o600)
+			}
+		}
 	}
 }

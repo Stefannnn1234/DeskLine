@@ -20,6 +20,7 @@ type engine struct {
 	sipPort int
 	q       chan func()
 	nonces  map[string]time.Time
+	asked   map[string]bool // calls waiting for the phone to send its password
 	regs    map[string]*registration
 	server  map[string]*serverTx
 	client  map[string]*clientTx
@@ -93,7 +94,7 @@ type leg struct {
 }
 
 func newEngine(cfg *config, port int) (*engine, error) {
-	e := &engine{cfg: cfg, q: make(chan func(), 1024), nonces: map[string]time.Time{}, regs: map[string]*registration{},
+	e := &engine{cfg: cfg, q: make(chan func(), 1024), nonces: map[string]time.Time{}, asked: map[string]bool{}, regs: map[string]*registration{},
 		server: map[string]*serverTx{}, client: map[string]*clientTx{}, legs: map[string]*leg{}}
 	var err error
 	for _, p := range []int{port, 5072, 5074, 5076} {
@@ -629,6 +630,7 @@ func (e *engine) phoneDialed(l *leg, dialed string) {
 	name := e.phoneName(l.user)
 	if dialed == "*43" || dialed == "4343" { // FreePBX keeps *43 for itself
 		if e.call != nil {
+			e.logf("%s dialed %s during another call", name, dialed)
 			e.rejectLeg(l, 486, "Busy Here")
 			return
 		}
@@ -662,6 +664,7 @@ func (e *engine) phoneDialed(l *leg, dialed string) {
 		e.rejectLeg(l, 403, "Forbidden")
 		return
 	case e.call != nil:
+		e.logf("%s dialed %s during another call", name, num)
 		e.rejectLeg(l, 486, "Busy Here")
 		return
 	case !e.gv.Ready:

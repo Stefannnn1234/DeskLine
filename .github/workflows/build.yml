@@ -27,10 +27,19 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { name: downloads }
-      - name: Install like a user would
+      - uses: actions/checkout@v4
+        with: { path: src, fetch-depth: 0 }
+      - name: Install the previous version
         run: |
-          tar xzf deskline-server.tar.gz
+          git -C src show 545e853:downloads/deskline-server.tar.gz | tar xz
           sudo bash deskline-server/install.sh | tee install.txt
+          sleep 25
+          sudo journalctl -u deskline --no-pager | grep "extension connected"
+      - name: Update like a user would
+        run: |
+          rm -rf deskline-server && tar xzf deskline-server.tar.gz
+          sudo bash deskline-server/install.sh
+          sleep 30
       - name: Sign in to the web page and wait for the extension
         run: |
           pw=$(sed -n 's/.*Password: //p' install.txt)
@@ -42,6 +51,8 @@ jobs:
           sudo journalctl -u deskline --no-pager | tail -20
           google-chrome-stable --version
           test "${ok:-}" = 1
+          want=$(grep -oP 'version\s+= "\K[^"]+' src/main.go)
+          sudo sh -c 'cat /var/lib/deskline/browser/Default/Extensions/*/*/manifest.json' | grep "\"version\": \"$want\""
       - name: Update and uninstall
         run: |
           sudo bash deskline-server/install.sh | grep unchanged

@@ -201,6 +201,17 @@ func (s *server) action(w http.ResponseWriter, r *http.Request) {
 	switch r.PathValue("action") {
 	case "ringtest":
 		err = s.e.ringTest()
+	case "check":
+		s.e.ask(func() {
+			if s.e.browser == nil {
+				err = errors.New("the Google Voice browser isn't connected")
+				return
+			}
+			s.e.toPage(map[string]any{"t": "inspect"})
+			for u, g := range s.e.regs {
+				s.e.logf("check: %s is online at %s", s.e.phoneName(u), g.addr)
+			}
+		})
 	case "hangup":
 		s.e.ask(func() {
 			if c := s.e.call; c != nil {

@@ -67,6 +67,19 @@ pre{background:var(--field);border:1px solid var(--line);border-radius:8px;paddi
     </div>
   </section>
 
+  <section id="help">
+    <h2>Calls not working?</h2>
+    <details><summary>Find out where they stop</summary>
+      <ol>
+        <li><b>Ring test.</b> Your desk phones should ring, and you should hear yourself when you pick up. If they don't ring, check the inbound route for <code>8000</code> in FreePBX. <button class="copy" data-do="ringtest" data-ok="Ringing now. Pick up and you should hear yourself.">Ring now</button></li>
+        <li><b>Dial <code>4343</code> on a desk phone.</b> You should hear yourself. If you get an error, FreePBX isn't sending calls here: check the outbound route and its <code>XXXX</code> pattern.</li>
+        <li><b>Dial a normal number.</b> If <code>4343</code> works but this doesn't show up in the log, another outbound route is taking it. Move the GoogleVoice route to the top of the list.</li>
+        <li><b>Call your Google Voice number from another phone</b> while watching the browser above. If Google's page doesn't ring, open its settings, go to <b>Calls</b>, turn on <b>Web</b> under My devices, and turn off <b>Do not disturb</b>.</li>
+        <li><b>Still stuck?</b> Press Check, wait a few seconds, then copy the log under Settings. <button class="copy" data-do="check" data-ok="Checked. The result is in the log.">Check</button></li>
+      </ol>
+    </details>
+  </section>
+
   <section id="pbx">
     <h2>FreePBX <span class="tag" id="pbxtag"></span></h2>
     <p>FreePBX connects to DeskLine as a trunk, and your phones stay on FreePBX as they are.</p>
@@ -179,7 +192,7 @@ function draw() {
   if (first) {
     first = false;
     $('#port').value = S.port;
-    if (S.remote) { $('main').insertBefore($('#pbx'), $('#phones')); $('#pbxsteps').open = !pbx?.online; } else $('main').insertBefore($('#phones'), $('#pbx'));
+    if (S.remote) { $('main').insertBefore($('#pbx'), $('#help')); $('#pbxsteps').open = !pbx?.online; } else $('main').insertBefore($('#phones'), $('#pbx'));
   }
 }
 
