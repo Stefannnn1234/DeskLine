@@ -42,11 +42,15 @@ input[type=text],input[type=password],input[type=number]{display:block;margin-to
 #screen{margin-top:12px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#222;aspect-ratio:1100/760}
 pre{background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px;max-height:280px;overflow:auto;font:12.5px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;max-width:calc(100vw - 32px)}
+#rec::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--bad);margin-right:8px}#rec.on::before{border-radius:2px}
+.take{border-top:1px solid var(--line);padding:12px 0}.take audio{display:block;width:100%;margin:8px 0}.take .row{margin-top:0}
+a.btn{display:inline-block;font-weight:600;padding:8px 14px;border-radius:8px;border:1px solid var(--line);color:inherit;text-decoration:none}a.btn.main{background:var(--go);border-color:var(--go);color:var(--card)}
+#paircode{font-size:28px;letter-spacing:.12em;font-variant-numeric:tabular-nums}
 [hidden]{display:none!important}
 @media(max-width:520px){section{padding:16px}dl{grid-template-columns:1fr}dt{border:0;padding-bottom:0}dd{padding-top:0}}
 </style>
 <main>
-  <header id="top"><div><h1 id="title">Starting…</h1><p id="sub"></p></div><button id="hang" class="danger" hidden>Hang up</button></header>
+  <header id="top"><div><h1 id="title">Starting…</h1><p id="sub"></p></div><button id="rec" hidden></button><button id="hang" class="danger" hidden>Hang up</button></header>
 
   <section>
     <h2>Google Voice <span class="tag" id="gvtag"></span></h2>
@@ -106,6 +110,27 @@ pre{background:var(--field);border:1px solid var(--line);border-radius:8px;paddi
     <div class="row"><button data-do="ringtest" data-ok="Ringing now. Pick up and you should hear yourself.">Ring test</button><button data-do="addphone">Add a phone</button></div>
   </section>
 
+  <section id="pc">
+    <h2>Use a phone with your PC</h2>
+    <p>Turn a desk phone into the speaker and microphone for Discord or anything else on a Windows PC.</p>
+    <div id="pclist"></div>
+    <div id="pairbox" hidden>
+      <p>Open DeskLine Companion on the PC and enter:</p>
+      <dl><dt>Address</dt><dd><code id="pcaddr"></code><button class="copy" data-copy="#pcaddr">Copy</button></dd><dt>Code</dt><dd><code id="paircode"></code></dd></dl>
+      <p class="soft">The code works once, for 10 minutes.</p>
+    </div>
+    <div class="row"><a class="btn main" id="getapp" href="/companion" download>Download for Windows</a><button id="pairpc">Pair a PC</button></div>
+    <p class="soft" id="noapp" style="margin-top:10px">The companion is <b>DeskLine-Companion.exe</b>, which comes with DeskLine.</p>
+    <p class="soft" style="margin-top:10px">Then dial <code>4444</code> on the phone, or press the ring button in the companion. While the phone is on your PC, new Google Voice calls don't ring it and go to voicemail.</p>
+  </section>
+
+  <section>
+    <h2>Recordings</h2>
+    <p id="norec" class="soft">During a call, press <b>Record</b> at the top of this page. Both sides are saved here as a WAV file.</p>
+    <div id="takes"></div>
+    <p class="soft">In many places you must tell the other person, or get their OK, before you record a call. DeskLine doesn't tell them for you.</p>
+  </section>
+
   <section><h2>Recent calls</h2><table id="calls"></table><p id="nocalls" class="soft">Calls will show up here.</p></section>
 
   <section>
@@ -126,7 +151,7 @@ pre{background:var(--field);border:1px solid var(--line);border-radius:8px;paddi
 <script>
 const $ = (q) => document.querySelector(q);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-let S = null, phoneKey = '', first = true, rfb = null, toastTimer;
+let S = null, phoneKey = '', takesKey = '', first = true, rfb = null, toastTimer;
 
 function toast(t) { $('#toast').textContent = t; $('#toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('#toast').hidden = true; }, 5000); }
 async function act(name, body = {}, ok = '') {
@@ -148,8 +173,10 @@ function draw() {
   const c = S.call;
   $('#top').className = S.gv.ready && any ? 'ok' : '';
   $('#hang').hidden = !c;
+  const rec = c?.recording !== undefined;
+  $('#rec').hidden = c?.state !== 'active'; $('#rec').className = rec ? 'on' : ''; $('#rec').textContent = rec ? 'Stop recording ' + mins(c.recording) : 'Record';
   if (c) {
-    $('#title').textContent = { in: 'Call from ', out: 'Calling ', echo: '' }[c.kind] + c.who;
+    $('#title').textContent = { in: 'Call from ', out: 'Calling ', echo: '', pc: 'Phone on ' }[c.kind] + c.who;
     $('#sub').textContent = { ringing: 'Ringing', connecting: 'Connecting', active: 'Connected' }[c.state] + (c.phone ? ', ' + c.phone : '') + (c.seconds !== undefined ? ', ' + mins(c.seconds) : '');
   } else if (!S.gv.ready) { $('#title').textContent = 'Google Voice needs setting up'; $('#sub').textContent = S.gv.detail || (S.gvSeen ? "Its browser window isn't open" : 'Follow the steps below'); }
   else if (!any) { $('#title').textContent = 'No phones connected yet'; $('#sub').textContent = 'Google Voice is ready. Connect FreePBX or a desk phone below.'; }
@@ -183,8 +210,26 @@ function draw() {
     : "Open the phone's own web page (on a Yealink, press OK to see its address), go to Account → Register, and enter the settings below. Phones already on FreePBX need nothing here.";
 
   $('#nocalls').hidden = S.history.length > 0;
-  $('#calls').replaceChildren(...S.history.map((h) => el('tr', {}, el('td', {}, el('b', { textContent: h.who }), el('br'), el('span', { className: 'soft', textContent: ({ in: 'Incoming', out: 'Outgoing', echo: 'Test' })[h.dir] + ', ' + h.outcome.toLowerCase() + (h.phone ? ', ' + h.phone : '') })),
+  $('#calls').replaceChildren(...S.history.map((h) => el('tr', {}, el('td', {}, el('b', { textContent: h.who }), el('br'), el('span', { className: 'soft', textContent: ({ in: 'Incoming', out: 'Outgoing', echo: 'Test', pc: 'PC' })[h.dir] + ', ' + h.outcome.toLowerCase() + (h.phone ? ', ' + h.phone : '') })),
     el('td', {}, new Date(h.when).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }), el('br'), h.seconds ? mins(h.seconds) : ''))));
+
+  $('#pclist').replaceChildren(...S.pcs.map((p) => el('div', { className: 'phone' }, el('h3', {}, p.name, el('span', { className: 'tag' + (p.online ? ' ok' : ''), textContent: p.online ? 'Connected' : 'Not running' }),
+    el('button', { className: 'copy', textContent: 'Remove', onclick: () => confirm(`Remove ${p.name}? It will have to be paired again.`) && act('removepc', { User: p.id }) })))));
+  if (!S.pairing) $('#pairbox').hidden = true;
+  $('#pcaddr').textContent = S.pcAddress; $('#getapp').hidden = !S.companion; $('#noapp').hidden = S.companion;
+
+  const tk = JSON.stringify(S.recordings); // only redraw on change, so playback isn't cut off
+  if (tk !== takesKey) {
+    takesKey = tk;
+    $('#takes').replaceChildren(...S.recordings.map((r) => {
+      const url = '/api/recordings/' + encodeURIComponent(r.name), who = r.name.slice(20, -4) || 'Call';
+      return el('div', { className: 'take' }, el('b', { textContent: who }), el('span', { className: 'soft', textContent: `  ${new Date(r.when).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}, ${mins(r.seconds)}` }),
+        el('audio', { controls: true, preload: 'none', src: url }),
+        el('div', { className: 'row' }, el('a', { className: 'btn', href: url + '?download', download: r.name, textContent: 'Download' }),
+          el('button', { className: 'danger', textContent: 'Delete', onclick: () => confirm('Delete this recording? This can\'t be undone.') && act('deleterecording', { Name: r.name }, 'Deleted') })));
+    }));
+  }
+  $('#norec').hidden = S.recordings.length > 0;
 
   $('#pcset').hidden = $('#quit').hidden = S.remote; $('#pwform').hidden = !S.remote;
   for (const k of ['autostart', 'keepAwake', 'muteTab']) $('#' + k.toLowerCase()).checked = S[k];
@@ -220,6 +265,14 @@ async function toggleScreen() {
 
 $('#showscreen').onclick = toggleScreen;
 $('#hang').onclick = () => act('hangup');
+$('#rec').onclick = () => { const on = S.call?.recording === undefined; act('record', { On: on }, on ? '' : 'Saved under Recordings'); };
+$('#pairpc').onclick = async () => {
+  const r = await fetch('/api/pairpc', { method: 'POST', headers: { 'X-DeskLine': '1' } }).catch(() => null);
+  if (!r?.ok) return toast("That didn't work. Try again.");
+  const { code } = await r.json();
+  await refresh();
+  $('#paircode').textContent = code.slice(0, 3) + ' ' + code.slice(3); $('#pairbox').hidden = false;
+};
 $('#quit').onclick = () => confirm("Quit DeskLine? The phones won't ring until you start it again.") && act('quit');
 $('#logbox').ontoggle = refresh;
 for (const b of document.querySelectorAll('[data-do]')) b.onclick = () => act(b.dataset.do, {}, b.dataset.ok);

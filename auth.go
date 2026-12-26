@@ -114,6 +114,15 @@ func (s *server) lanHandler() http.Handler {
 			s.login(w, r)
 			return
 		}
+		// The companion has its own pairing, separate from the page's password.
+		if r.Method == "POST" && r.URL.Path == "/pair" {
+			s.pair(w, r)
+			return
+		}
+		if r.Method == "GET" && r.URL.Path == "/pc" {
+			s.pcLink(w, r)
+			return
+		}
 		if !s.auth.valid(r) {
 			if r.URL.Path == "/" {
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")

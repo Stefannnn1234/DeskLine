@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -27,6 +28,7 @@ type engine struct {
 	legs    map[string]*leg
 	call    *call
 	browser *wsConn
+	pcs     []*pcConn // connected companions, newest last
 	gv      gvStatus
 	history []callRecord
 	logs    []string
@@ -56,7 +58,7 @@ type callRecord struct {
 }
 
 type call struct {
-	kind      string // in, out, echo
+	kind      string // in, out, echo, pc
 	who       string
 	number    string // caller's number, for the phone's display
 	state     string // ringing, connecting, active
@@ -70,6 +72,8 @@ type call struct {
 	stop      chan struct{}
 	stopped   bool
 	pageFrame int64
+	pc        *pcConn // the other side of a pc call
+	rec       atomic.Pointer[recorder]
 }
 
 type leg struct {
@@ -177,6 +181,7 @@ func (e *engine) loop() {
 				}
 			}
 			e.toPage(map[string]any{"t": "tick"})
+			e.tellPCs()
 		}
 	}
 }
@@ -431,7 +436,7 @@ func (e *engine) legAnswered(l *leg) {
 			e.hangupLeg(o)
 		}
 	}
-	if c.kind == "echo" {
+	if !c.google() {
 		e.connected(c)
 		return
 	}
@@ -451,6 +456,7 @@ func (e *engine) connected(c *call) {
 		e.logf("Call connected (%s)", c.who)
 	}
 	c.active.rtp.in.clear()
+	e.tellPCs()
 	go e.pace(c, c.active)
 }
 
@@ -458,6 +464,9 @@ func (e *engine) connected(c *call) {
 func (e *engine) pace(c *call, l *leg) {
 	start, n := time.Now(), 0
 	var browser *wsConn
+	if c.pc != nil {
+		browser = c.pc.wsConn
+	}
 	for {
 		next := start.Add(time.Duration(n) * 20 * time.Millisecond)
 		if d := time.Until(next); d > 0 {
@@ -483,6 +492,7 @@ func (e *engine) pace(c *call, l *leg) {
 		up := l.rtp.in.pop()
 		if c.kind == "echo" {
 			l.rtp.send(up)
+			e.keep(c, up, nil)
 			continue
 		}
 		if l.rtp.held.Load() {
@@ -494,7 +504,16 @@ func (e *engine) pace(c *call, l *leg) {
 		if browser != nil {
 			browser.sendAudio(up)
 		}
-		l.rtp.send(c.fromPage.pop())
+		down := c.fromPage.pop()
+		l.rtp.send(down)
+		e.keep(c, up, down)
+	}
+}
+
+// keep adds one frame to the recording, if there is one.
+func (e *engine) keep(c *call, up, down []int16) {
+	if r := c.rec.Load(); r != nil && r.add(up, down) != nil {
+		e.do(func() { e.stopRecording(c) }) // disk full, most likely
 	}
 }
 
@@ -537,7 +556,7 @@ func (e *engine) legEnded(l *leg, why string, declined bool) {
 			return
 		}
 	}
-	if c.kind == "echo" {
+	if !c.google() {
 		e.endCall("Not answered")
 	} else if c.rejected {
 		e.toPage(map[string]any{"t": "decline"})
@@ -562,6 +581,8 @@ func (e *engine) endCall(outcome string) {
 		c.stopped = true
 		close(c.stop)
 	}
+	e.stopRecording(c)
+	defer e.tellPCs()
 	if c.kind == "music" {
 		e.toPage(map[string]any{"t": "stop"})
 		for _, l := range c.legs {
@@ -582,7 +603,7 @@ func (e *engine) endCall(outcome string) {
 	if c.active != nil {
 		rec.Phone = e.phoneName(c.active.user)
 		if c.answered.IsZero() == false {
-			e.logf("Call ended after %ds (audio packets: %d from phone, %d to phone, %d from Google)", rec.Seconds, c.active.rtp.rx.Load(), c.active.rtp.tx.Load(), c.pageFrame)
+			e.logf("Call ended after %ds (audio packets: %d from phone, %d to phone, %d from the other side)", rec.Seconds, c.active.rtp.rx.Load(), c.active.rtp.tx.Load(), c.pageFrame)
 		}
 	} else {
 		e.logf("Call ended: %s", rec.Outcome)
@@ -642,6 +663,10 @@ func (e *engine) phoneDialed(l *leg, dialed string) {
 		}
 		c.active = l
 		e.connected(c)
+		return
+	}
+	if dialed == pcCode {
+		e.phoneToPC(l)
 		return
 	}
 	if dialed == "6767" && e.browser != nil && e.call == nil {
@@ -717,14 +742,19 @@ func (e *engine) ringTest() error {
 
 // audioFromPage receives 16-bit 8 kHz mono from the extension.
 func (e *engine) audioFromPage(c *wsConn, b []byte) {
-	s := make([]int16, len(b)/2)
-	for i := range s {
-		s[i] = int16(uint16(b[2*i]) | uint16(b[2*i+1])<<8)
-	}
+	s := pcm16(b)
 	e.do(func() {
-		if e.browser == c && e.call != nil && e.call.kind != "echo" {
+		if e.browser == c && e.call != nil && (e.call.google() || e.call.kind == "music") {
 			e.call.pageFrame++
 			e.call.fromPage.push(s)
 		}
 	})
+}
+
+func pcm16(b []byte) []int16 {
+	s := make([]int16, len(b)/2)
+	for i := range s {
+		s[i] = int16(uint16(b[2*i]) | uint16(b[2*i+1])<<8)
+	}
+	return s
 }

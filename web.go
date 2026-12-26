@@ -34,6 +34,7 @@ type server struct {
 	auth   lanAuth
 	remote bool // server version: managed over the network
 	voice  *voiceBrowser
+	pairing
 }
 
 // unpackExtension writes the browser extension next to the settings, so the
@@ -70,6 +71,12 @@ func (s *server) routes(mux *http.ServeMux) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Write([]byte(strings.Join(s.e.logs, "\n")))
 	})
+	mux.HandleFunc("GET /api/recordings/{name}", s.recording)
+	mux.HandleFunc("GET /companion", s.companion)
+	mux.HandleFunc("POST /api/pairpc", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]string{"code": s.pairing.start()})
+	})
 	mux.HandleFunc("POST /api/{action}", s.action)
 }
 
@@ -81,6 +88,8 @@ func (s *server) localHandler() http.Handler {
 		s.routes(mux)
 	}
 	mux.HandleFunc("GET /ext", s.extension)
+	mux.HandleFunc("POST /pair", s.pair)
+	mux.HandleFunc("GET /pc", s.pcLink)
 	mux.HandleFunc("GET /extension/update.xml", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/xml")
 		fmt.Fprintf(w, `<?xml version='1.0' encoding='UTF-8'?><gupdate xmlns='http://www.google.com/update2/response' protocol='2.0'><app appid='%s'><updatecheck codebase='http://127.0.0.1:%d/extension/deskline.crx' version='%s'/></app></gupdate>`, extensionID, webPort, version)
@@ -145,6 +154,12 @@ func (s *server) state(w http.ResponseWriter, r *http.Request) {
 		IP     string `json:"ip"`
 		Agent  string `json:"agent"`
 	}
+	type pc struct {
+		ID     string `json:"id"`
+		Name   string `json:"name"`
+		Online bool   `json:"online"`
+	}
+	active := ""
 	var out struct {
 		Version   string       `json:"version"`
 		OS        string       `json:"os"`
@@ -161,6 +176,12 @@ func (s *server) state(w http.ResponseWriter, r *http.Request) {
 		ExtDir    string       `json:"extDir"`
 		Remote    bool         `json:"remote"`
 		PBXUser   string       `json:"pbxUser"`
+		PCs       []pc         `json:"pcs"`
+		Pairing   bool         `json:"pairing"`
+		Companion bool         `json:"companion"`
+		PCAddress string       `json:"pcAddress"`
+
+		Recordings []recordingInfo `json:"recordings"`
 	}
 	s.e.ask(func() {
 		e := s.e
@@ -180,11 +201,28 @@ func (s *server) state(w http.ResponseWriter, r *http.Request) {
 			if c.active != nil {
 				m["phone"] = e.phoneName(c.active.user)
 			}
+			if r := c.rec.Load(); r != nil {
+				active = r.name
+				m["recording"] = int(time.Since(r.began).Seconds())
+			}
 			out.Call = m
+		}
+		out.PCs = []pc{}
+		for _, p := range e.cfg.PCs {
+			on := slices.ContainsFunc(e.pcs, func(c *pcConn) bool { return c.id == p.ID })
+			out.PCs = append(out.PCs, pc{p.ID, p.Name, on})
 		}
 		out.History = append([]callRecord{}, e.history...)
 	})
 	out.Remote, out.PBXUser = s.remote, pbxUser
+	out.Recordings = listRecordings(s.e.recordingsDir(), active)
+	out.Pairing, out.Companion = s.pairing.active(), companionPath() != ""
+	if out.PCAddress = fmt.Sprintf("127.0.0.1:%d", webPort); s.remote {
+		out.PCAddress = fmt.Sprintf("127.0.0.1:%d", lanPort)
+		if ips := lanIPs(); len(ips) > 0 {
+			out.PCAddress = fmt.Sprintf("%s:%d", ips[0], lanPort)
+		}
+	}
 	out.Version, out.OS, out.Server, out.ExtDir, out.Autostart = version, osName, lanIPs(), s.extDir, autostartEnabled()
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(out)
@@ -218,6 +256,32 @@ func (s *server) action(w http.ResponseWriter, r *http.Request) {
 				s.e.toPageHangup(c)
 				s.e.endCall("Ended from the app")
 			}
+		})
+	case "record":
+		s.e.ask(func() { err = s.e.record(in.On) })
+	case "deleterecording":
+		s.e.ask(func() {
+			if c := s.e.call; c != nil {
+				if r := c.rec.Load(); r != nil && r.name == in.Name {
+					err = errors.New("stop recording first")
+					return
+				}
+			}
+			if !validRecording(in.Name) {
+				err = errors.New("no such recording")
+				return
+			}
+			err = os.Remove(filepath.Join(s.e.recordingsDir(), in.Name))
+		})
+	case "removepc":
+		s.e.ask(func() {
+			s.e.cfg.PCs = slices.DeleteFunc(s.e.cfg.PCs, func(p pcCfg) bool { return p.ID == in.User })
+			for _, p := range s.e.pcs {
+				if p.id == in.User {
+					p.close()
+				}
+			}
+			err = s.e.cfg.save()
 		})
 	case "rename":
 		s.e.ask(func() {

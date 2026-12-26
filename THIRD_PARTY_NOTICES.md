@@ -75,8 +75,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## Installed separately
 
-The server installer also installs these from their own publishers. They are
+These are installed separately, from their own publishers. They are
 not part of DeskLine and have their own terms.
 
 - Google Chrome, from Google: https://www.google.com/chrome/terms/
+- VB-CABLE, from VB-Audio, only if you install it for the companion: https://vb-audio.com/Services/licensing.htm
 - TigerVNC (GPL-2.0-or-later) and Openbox (GPL-2.0-or-later), from the Ubuntu or Debian repositories

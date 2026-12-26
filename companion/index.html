@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DeskLine Companion</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230b6b50'/><path d='M7 13c0-6 18-6 18 0v2h-5v-3c-2-1-6-1-8 0v3H7zM9 25c0-6 3-8 7-8s7 2 7 8z' fill='white'/></svg>">
+<style>
+:root{color-scheme:light dark;--bg:#eef1f0;--card:#fff;--ink:#17211e;--soft:#5b6864;--line:#d5dcd9;--go:#0b6b50;--gotint:#dcefe8;--waittint:#fbeed6;--bad:#b3362a;--field:#f5f7f6}
+@media(prefers-color-scheme:dark){:root{--bg:#111715;--card:#1a2320;--ink:#e6edea;--soft:#9aaaa4;--line:#303c38;--go:#58c9a3;--gotint:#17382e;--waittint:#3a2c14;--bad:#ff9c8f;--field:#121917}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",sans-serif}
+main{max-width:560px;margin:0 auto;padding:16px 14px 32px}
+header{border-radius:12px;padding:18px 20px;background:var(--waittint)}
+header.ok{background:var(--gotint)}
+h1{font-size:21px;line-height:1.25;margin:0;text-wrap:balance}
+header p{margin:3px 0 12px;color:var(--soft)}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin-top:12px}
+h2{font-size:16px;margin:0 0 4px}
+p{margin:4px 0 10px}.soft{color:var(--soft)}
+button{font:inherit;font-weight:600;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer}
+button.main{background:var(--go);border-color:var(--go);color:var(--card)}
+button.danger{color:var(--bad)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+label{display:block;font-weight:600;margin-top:12px}
+input[type=text],select{display:block;width:100%;margin-top:4px;font:inherit;font-weight:400;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:inherit}
+label.switch{display:flex;gap:10px;font-weight:400;cursor:pointer}label.switch input{width:18px;height:18px;margin-top:2px;accent-color:var(--go)}
+.meter{height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden}.meter i{display:block;height:100%;width:0;background:var(--go);transition:width .12s}
+ol{padding-left:20px;margin:8px 0}li{margin:6px 0}
+#note{background:var(--waittint);border-radius:8px;padding:10px 12px;margin:12px 0 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+[hidden]{display:none!important}
+</style>
+<main>
+  <header id="top"><h1 id="title">Starting…</h1><p id="sub"></p><button id="go" class="main" hidden></button></header>
+  <p id="note" role="alert" hidden></p>
+
+  <form id="pair" hidden><section>
+    <h2>Pair with DeskLine</h2>
+    <p class="soft">On the DeskLine web page, go to <b>Use a phone with your PC</b> and press <b>Pair a PC</b>. It shows both of these.</p>
+    <label>Address<input type="text" id="server" placeholder="192.168.1.20:47616" autocomplete="off" spellcheck="false" required></label>
+    <label>Code<input type="text" id="code" inputmode="numeric" placeholder="6 digits" autocomplete="off" required></label>
+    <div class="row"><button class="main">Pair</button></div>
+  </section></form>
+
+  <div id="paired" hidden>
+    <section id="cable" hidden>
+      <h2>Add a virtual microphone</h2>
+      <p>Windows needs one so Discord can hear the phone. <b>VB-CABLE</b> is a separate program that's free to download, with a donation if you like it.</p>
+      <ol><li>Download it from <b>vb-audio.com/Cable</b>.</li><li>Unzip it, right-click <b>VBCABLE_Setup_x64</b> and choose <b>Run as administrator</b>.</li><li>Restart the PC and open DeskLine Companion again.</li></ol>
+      <p class="soft">If your PC goes quiet afterwards, Windows has switched to the cable. Click the speaker icon in the taskbar and pick your normal speakers.</p>
+    </section>
+    <section>
+      <h2>Sound</h2>
+      <label>The phone's voice goes to<select id="mic"></select></label>
+      <div class="meter" role="presentation"><i id="micm"></i></div>
+      <label>The phone plays<select id="hear"></select></label>
+      <div class="meter" role="presentation"><i id="hearm"></i></div>
+      <p class="soft" style="margin-top:10px">The phone plays everything that comes out of that device, and you'll hear it there too. If people hear themselves echo, use headphones, or send Discord to a second virtual cable (such as Hi-Fi Cable) and pick it here.</p>
+    </section>
+    <section>
+      <h2>In Discord</h2>
+      <ol><li>Open <b>User Settings → Voice &amp; Video</b>.</li><li>Set <b>Input Device</b> to <b id="din">CABLE Output (VB-Audio Virtual Cable)</b>.</li><li>Set <b>Output Device</b> to <b id="dout"></b>.</li></ol>
+    </section>
+    <section>
+      <label class="switch" style="margin-top:0"><input type="checkbox" id="autostart"><span>Start with Windows</span></label>
+      <p class="soft" style="margin-top:8px">You can close this window and it keeps running. Open the app again to get the window back.</p>
+      <div class="row"><button id="unpair">Unpair</button><button id="quit" class="danger">Quit</button></div>
+    </section>
+  </div>
+</main>
+<script>
+const $ = (q) => document.querySelector(q);
+let S, key = '', err = '';
+async function act(name, body = {}) {
+  err = '';
+  const r = await fetch('/api/' + name, { method: 'POST', headers: { 'X-DeskLine': '1' }, body: JSON.stringify(body) }).catch(() => null);
+  if (r && !r.ok) { const t = (await r.text()).trim(); err = t[0].toUpperCase() + t.slice(1); }
+  await refresh();
+  return r?.ok;
+}
+function head(ok, title, sub, go) {
+  $('#top').className = ok ? 'ok' : ''; $('#title').textContent = title; $('#sub').textContent = sub;
+  const b = $('#go'); b.hidden = !go;
+  if (go) { b.textContent = go[0]; b.onclick = () => act(go[1]); b.className = go[1] === 'ring' ? 'main' : 'danger'; }
+}
+function draw() {
+  $('#pair').hidden = S.paired; $('#paired').hidden = !S.paired;
+  const phones = S.phones === 1 ? 'phone' : 'phones';
+  if (!S.paired) head(false, 'Use your desk phone on this PC', S.status || 'Pair it once, then it connects by itself.');
+  else if (!S.connected) head(false, 'Connecting…', S.status);
+  else if (S.call === 'active') head(true, 'The phone is connected', 'Its speaker and microphone are in use by this PC.', ['Hang up', 'hangup']);
+  else if (S.call === 'ringing') head(true, 'Ringing', 'Pick up the desk phone.', ['Stop', 'hangup']);
+  else if (S.call === 'busy') head(true, 'The phone is in another call', 'You can connect it here when that call ends.');
+  else if (!S.phones) head(false, 'No phones are online', 'Check the DeskLine web page.');
+  else head(true, 'Ready', 'Dial 4444 on the desk phone, or ring it from here.', [`Ring the ${phones}`, 'ring']);
+  const n = err || S.note; $('#note').hidden = !n; $('#note').textContent = n;
+  const ds = S.devices || [];
+  $('#cable').hidden = !!S.mic;
+  const k = JSON.stringify([ds, S.mic, S.hear]);
+  if (k !== key) {
+    key = k;
+    const fill = (sel, cur, none) => { $(sel).replaceChildren(...(cur ? [] : [new Option(none, '')]), ...ds.map((d) => new Option(d.name + (d.default ? ' (Windows default)' : ''), d.id, false, d.id === cur))); };
+    fill('#mic', S.mic, 'No virtual cable found'); fill('#hear', S.hear, 'No sound output found');
+    const name = (id) => ds.find((d) => d.id === id)?.name;
+    const m = name(S.mic);
+    $('#din').textContent = m ? m.replace(/\bInput\b/i, 'Output') : 'CABLE Output (VB-Audio Virtual Cable)';
+    $('#dout').textContent = name(S.hear) || 'your normal speakers';
+  }
+  $('#micm').style.width = S.micLevel + '%'; $('#hearm').style.width = S.outLevel + '%';
+  $('#autostart').checked = S.autostart;
+  if (!S.paired && !$('#server').value && S.server) $('#server').value = S.server;
+}
+async function refresh() {
+  try { S = await (await fetch('/api/state')).json(); draw(); }
+  catch { head(false, "DeskLine Companion isn't running", 'Open it again to use the phone.'); }
+}
+async function loop() { await refresh(); setTimeout(loop, S?.call === 'active' ? 200 : 1000); }
+$('#pair').onsubmit = (e) => { e.preventDefault(); act('pair', { Server: $('#server').value, Code: $('#code').value }).then((ok) => { if (ok) $('#code').value = ''; }); };
+$('#mic').onchange = (e) => act('mic', { ID: e.target.value });
+$('#hear').onchange = (e) => act('hear', { ID: e.target.value });
+$('#autostart').onchange = (e) => act('autostart', { On: e.target.checked });
+$('#unpair').onclick = () => confirm('Unpair this PC?') && act('unpair');
+$('#quit').onclick = () => confirm("Quit? The phone won't work with this PC until you open it again.") && act('quit');
+loop();
+</script>
+</html>

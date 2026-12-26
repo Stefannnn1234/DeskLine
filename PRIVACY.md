@@ -2,7 +2,7 @@
 
 DeskLine runs on your own computer or server. It has no cloud service, no accounts of its own, no analytics and no telemetry.
 
-**Calls.** Audio passes between Google Voice and your phones through DeskLine as the call happens. DeskLine doesn't record it. Google handles the call under its own [privacy policy](https://policies.google.com/privacy).
+**Calls.** Audio passes between Google Voice and your phones through DeskLine as the call happens. DeskLine doesn't record it unless you press Record. Recordings are saved unencrypted in DeskLine's settings folder and stay there until you delete them. Anyone with the web page password can play them. Google handles the call under its own [privacy policy](https://policies.google.com/privacy).
 
 **Your Google sign-in.** You sign in on Google's own page, in a real browser. DeskLine never sees or stores your password. The browser keeps you signed in through its profile, which stays in DeskLine's settings folder, so anyone who can read that folder can use your Google account.
 
@@ -14,6 +14,8 @@ DeskLine runs on your own computer or server. It has no cloud service, no accoun
 - The recent calls list, which is only in memory and clears when DeskLine restarts
 
 These are in `%AppData%\DeskLine` on Windows and `/var/lib/deskline` on a server.
+
+**Paired PCs.** The companion receives audio only while a phone is connected to it, over an encrypted connection. It can send the phone whatever the PC is playing on the device you picked. It keeps its pairing in `%AppData%\DeskLine Companion`. You can remove a PC on the DeskLine page at any time.
 
 **On your network.** Audio and signalling between DeskLine and your phones aren't encrypted, as is usual for desk phones on a home or office network. The server's web page uses HTTPS and a password. DeskLine ignores connections from outside your local network or private VPN. Don't forward its ports to the internet.
 

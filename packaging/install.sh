@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 fail() { echo; echo "Stopped: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || fail "please run it with sudo: sudo bash install.sh"
 [ "$(dpkg --print-architecture 2>/dev/null)" = amd64 ] || fail "DeskLine needs a 64-bit Intel or AMD server running Ubuntu or Debian."
-[ -f deskline ] || fail "the deskline file is missing. Unpack the whole download and run install.sh from inside it."
+[ -f deskline ] && [ -f DeskLine-Companion.exe ] || fail "some files are missing. Unpack the whole download and run install.sh from inside it."
 
 export DEBIAN_FRONTEND=noninteractive
 echo "Installing what DeskLine needs (this can take a few minutes)..."
@@ -29,6 +29,7 @@ systemctl stop deskline 2>/dev/null || true
 install -d /opt/deskline /etc/opt/chrome/policies/managed
 install -m 755 deskline /opt/deskline/deskline
 install -m 755 uninstall.sh /opt/deskline/uninstall.sh
+install -m 644 DeskLine-Companion.exe /opt/deskline/DeskLine-Companion.exe
 install -m 644 LICENSE THIRD_PARTY_NOTICES.md /opt/deskline/
 install -m 644 chrome-policy.json /etc/opt/chrome/policies/managed/deskline.json
 install -m 644 deskline.service /etc/systemd/system/deskline.service

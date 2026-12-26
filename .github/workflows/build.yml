@@ -19,6 +19,7 @@ jobs:
           name: downloads
           path: |
             dist/DeskLine.exe
+            dist/DeskLine-Companion.exe
             dist/deskline-server.tar.gz
 
   server:
@@ -87,3 +88,44 @@ jobs:
           Invoke-RestMethod "$u/api/quit" -Method Post -Headers $h -Body '{}'
           Start-Sleep 2
           if (Get-Process DeskLine -ErrorAction SilentlyContinue) { throw 'did not quit' }
+
+  companion:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, cache: false }
+      - uses: actions/download-artifact@v4
+        with: { name: downloads, path: dl }
+      - name: Add a virtual sound device
+        shell: pwsh
+        run: |
+          Set-Service Audiosrv -StartupType Automatic; Start-Service Audiosrv
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip -OutFile cable.zip
+          Expand-Archive cable.zip cable
+          $cert = (Get-AuthenticodeSignature (Get-ChildItem cable -Filter *win10*.cat -Recurse | Select-Object -First 1).FullName).SignerCertificate
+          $s = New-Object Security.Cryptography.X509Certificates.X509Store 'TrustedPublisher', 'LocalMachine'
+          $s.Open('ReadWrite'); $s.Add($cert); $s.Close()
+          Start-Process cable\VBCABLE_Setup_x64.exe -ArgumentList '-i', '-h' -Wait
+          Restart-Service Audiosrv -Force
+          Start-Sleep 5
+      - name: Play and capture sound through Windows
+        shell: pwsh
+        env: { DESKLINE_AUDIO_TEST: "1" }
+        run: go test -v -run Windows ./companion
+      - name: Pair it with DeskLine on this PC
+        shell: pwsh
+        run: |
+          Start-Process dl\DeskLine.exe; Start-Process dl\DeskLine-Companion.exe
+          $h = @{ 'X-DeskLine' = '1' }; Start-Sleep 6
+          $code = (Invoke-RestMethod http://127.0.0.1:47615/api/pairpc -Method Post -Headers $h).code
+          Invoke-RestMethod http://127.0.0.1:47617/api/pair -Method Post -Headers $h -Body (@{ Server = '127.0.0.1:47615'; Code = $code } | ConvertTo-Json)
+          Start-Sleep 3
+          $c = Invoke-RestMethod http://127.0.0.1:47617/api/state; $c | ConvertTo-Json -Depth 4
+          if (-not $c.connected -or -not $c.mic) { throw 'companion did not connect or find the cable' }
+          Invoke-RestMethod http://127.0.0.1:47617/api/autostart -Method Post -Headers $h -Body '{"On":true}'
+          if (-not (Invoke-RestMethod http://127.0.0.1:47617/api/state).autostart) { throw 'autostart did not turn on' }
+          Invoke-RestMethod http://127.0.0.1:47617/api/quit -Method Post -Headers $h -Body '{}'
+          Start-Sleep 2
+          if (Get-Process DeskLine-Companion -ErrorAction SilentlyContinue) { throw 'did not quit' }

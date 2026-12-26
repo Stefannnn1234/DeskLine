@@ -18,6 +18,8 @@ DeskLine connects Google Voice to **FreePBX** or straight to **SIP phones** such
 - Places calls from your Google Voice number
 - Handles the keypad ("press 1 for..."), hold and hang up from either end
 - Sends the caller to Google Voice voicemail when you decline or don't answer
+- Records calls to WAV files with a Record button
+- Turns a desk phone into the speaker and microphone for Discord on your PC
 - Is set up from a web page, including the Google sign-in
 
 It handles one call at a time, in normal phone quality.
@@ -84,6 +86,28 @@ Press **Ring test** to check. The phones should ring, and when you pick up you s
 
 Keep the PC on and the Google Voice window open. You can minimize it.
 
+## Recording calls
+
+Press **Record** at the top of the DeskLine page during a call. Press it again to stop, or just hang up. Recordings have both sides in one WAV file and appear under **Recordings**, where you can play, download or delete them.
+
+**Recording laws differ.** In many places everyone on the call has to know or agree. DeskLine doesn't announce that it's recording, so telling people is up to you.
+
+## Using a desk phone with Discord
+
+The **DeskLine Companion** for Windows 10 and 11 makes a desk phone the speaker and microphone for Discord, or for any program that lets you choose its devices.
+
+1. On the DeskLine page, go to **Use a phone with your PC** and press **Download for Windows**. With the Windows version of DeskLine, get [DeskLine-Companion.exe](../../raw/main/downloads/DeskLine-Companion.exe) here instead. Windows may say it doesn't recognize the app. Choose **More info → Run anyway**.
+2. Press **Pair a PC** on the page, then enter the address and code in the companion.
+3. The companion tells you if you need [VB-CABLE](https://vb-audio.com/Cable/), a separate program that gives Windows a virtual microphone. Install it and restart the PC.
+4. In Discord, go to **User Settings → Voice & Video**. Set **Input Device** to **CABLE Output** and **Output Device** to your normal speakers or headphones.
+5. Dial `4444` on the phone, or press the ring button in the companion.
+
+Good to know:
+
+- The phone plays everything from the device you pick, not only Discord, and you still hear it on the PC as well. For Discord on the phone alone, install [Hi-Fi Cable](https://vb-audio.com/Cable/) too. Then choose **Hi-Fi Cable Input** as Discord's output device and under **The phone plays**.
+- It has normal phone quality, so it sounds duller than a headset.
+- While a phone is connected to the PC, new Google Voice calls don't ring it and go to voicemail.
+
 ## If something doesn't work
 
 | Problem | Try |
@@ -95,6 +119,9 @@ Keep the PC on and the Google Voice window open. You can minimize it.
 | A phone stays offline | Check the server address, port and password. On Windows, check the firewall. |
 | Phones ring but there's no sound | Turn on the PCMU (G.711 µ-law) codec on the phone or trunk. |
 | Calls stopped working after Google changed its page | Open the log under Settings and [open an issue](../../issues). Remove phone numbers first. |
+| `4444` gives an error | The companion isn't running or isn't connected. In FreePBX, check that the outbound route has the `XXXX` pattern. |
+| Discord can't hear the phone | Discord's input device must be **CABLE Output**. In the companion, the bar under **The phone's voice goes to** should move when you talk. |
+| The PC went quiet after installing VB-CABLE | Windows switched to the cable. Click the speaker icon in the taskbar and choose your normal speakers. |
 | You forgot the web page password | On the server: `sudo -u deskline /opt/deskline/deskline -data /var/lib/deskline -new-password`, then `sudo systemctl restart deskline` |
 
 Dial `4343` for an echo test: you should hear yourself. It checks the sound between your phone and DeskLine without using Google Voice.
@@ -116,7 +143,7 @@ DeskLine is a small SIP server. A browser extension hands it the call audio from
 | --- | --- |
 | UDP 5070 (server) or 5060 (Windows) | Phones and FreePBX |
 | UDP 40000-41000 | Call audio |
-| TCP 47616 (server) | Web page |
+| TCP 47616 (server) | Web page and companion |
 | TCP 47615, this computer only | Browser extension |
 
 DeskLine only accepts connections from your local network or a private VPN. Don't forward these ports to the internet.
@@ -129,6 +156,7 @@ You need [Go](https://go.dev/dl/) 1.27 or later. There are no other dependencies
 go test ./...
 go build -o deskline .
 GOOS=windows go build -ldflags "-H windowsgui -s -w" -o DeskLine.exe .
+GOOS=windows go build -ldflags "-H windowsgui -s -w" -o DeskLine-Companion.exe ./companion
 ```
 
 If Google changes its page, the selectors to update are at the top of `extension/page.js`. `crx/deskline.crx` is the packed extension for the server version. Its signing key isn't in this repo, so a fork needs its own key and extension ID.
